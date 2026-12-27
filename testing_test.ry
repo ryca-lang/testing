@@ -1,0 +1,61 @@
+use { test, expect } from "./lib.ry"
+
+-- What a check says when it does not pass, or "passed".
+fn result(check) {
+    try { check() } catch e { return e }
+    return "passed"
+}
+
+test("equal values", () => {
+    expect(2).equals(2)
+    expect("a").equals("a")
+    expect(empty).equals(empty)
+    expect([1, { a: [2] }]).equals([1, { a: [2] }])
+})
+
+test("different values", () => {
+    expect(result(() => expect(27.5).equals(22.5))).equals("expected 22.5, got 27.5")
+    expect(result(() => expect("5").equals(5))).equals("expected 5, got \"5\"")
+    expect(result(() => expect(empty).equals(0))).equals("expected 0, got empty")
+    expect(result(() => expect([1]).equals([1, 2]))).equals("expected [1, 2], got [1]")
+})
+
+test("not equal", () => {
+    expect(1).notEquals(2)
+    expect("1").notEquals(1)
+    expect(result(() => expect([1]).notEquals([1]))).equals("expected anything but [1]")
+})
+
+test("contains", () => {
+    expect("hello").contains("ell")
+    expect([1, [2]]).contains([2])
+    expect({ name: "Ada" }).contains("name")
+    expect(result(() => expect(["Bo"]).contains("Ada"))).equals("expected \"Ada\" to be in [\"Bo\"]")
+    expect(result(() => expect(5).contains(5))).equals("expected 5 to be in 5")
+})
+
+test("near", () => {
+    expect(0.1 + 0.2).isNear(0.3)
+    expect(99).isNear(100, 1)
+    expect(result(() => expect(98).isNear(100, 1))).equals("expected about 100, got 98")
+    expect(result(() => expect("1").isNear(1))).equals("expected about 1, got \"1\"")
+    expect(result(() => expect(0 / 1 + (0 - 1).sqrt()).isNear(1))).contains("expected about 1")
+})
+
+test("fails", () => {
+    expect(() => toNum("x")).fails()
+    expect(() => toNum("x")).fails("Cannot convert")
+    expect(() => { throw empty }).fails()
+    expect(result(() => expect(() => 1).fails())).equals("expected an error, but there was none")
+    expect(result(() => expect(() => toNum("x")).fails("taken"))).contains("with \"taken\" in it, got \"Cannot convert")
+    expect(result(() => expect(toNum("1")).fails())).contains("needs a function")
+})
+
+async fn double(n) { return n * 2 }
+async fn breaks() { throw "broken" }
+
+test("async functions", () => {
+    expect(await double(2)).equals(4)
+    expect(() => await breaks()).fails("broken")
+    expect(breaks).fails("broken")
+})

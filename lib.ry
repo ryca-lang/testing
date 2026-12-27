@@ -1,0 +1,109 @@
+-- Checks that your code does what you expect.
+--
+--     use { test, expect } from "testing"
+--
+--     test("adds up", () => expect(1 + 1).equals(2))
+
+-- Runs `body`, and shows whether it did what it should.
+export fn test(name, body) {
+    let problem = empty
+    try {
+        await body()
+    } catch e {
+        problem = e
+    }
+    if problem is empty {
+        print(line(32, "●", "ok:    ", name))
+    } else {
+        print(line("1;31", "x", "failed:", name))
+        print(`      {paint("38;5;208", problem)}`)
+        cli.exitCode(1)
+    }
+    -- This is how `ryca test` counts.
+    let results = env.get("RYCA_TEST_RESULTS")
+    if results is not empty {
+        let mark = "+"
+        if problem is not empty { mark = "-" }
+        file(results).append(mark)
+    }
+}
+
+export fn expect(got) {
+    return Expected(got)
+}
+
+class Expected {
+    fn init(got) {
+        self.got = got
+    }
+
+    -- The same value. Lists and objects are the same when what is in them is.
+    fn equals(wanted) {
+        if not alike(self.got, wanted) {
+            throw `expected {show(wanted)}, got {show(self.got)}`
+        }
+    }
+
+    fn notEquals(unwanted) {
+        if alike(self.got, unwanted) {
+            throw `expected anything but {show(unwanted)}`
+        }
+    }
+
+    -- A part of a text, a value in a list, or a key of an object.
+    fn contains(part) {
+        if not (self.got includes part) {
+            throw `expected {show(part)} to be in {show(self.got)}`
+        }
+    }
+
+    -- For numbers with decimals, which are rarely exact.
+    fn isNear(wanted, within = 0.000001) {
+        -- `not <=` and not `>`, because NaN is neither.
+        if typeOf(self.got) != "num" or not ((self.got - wanted).abs() <= within) {
+            throw `expected about {show(wanted)}, got {show(self.got)}`
+        }
+    }
+
+    -- Give it a function: expect(() => toNum("x")).fails()
+    -- With some text, the error has to say that.
+    fn fails(saying = "") {
+        if typeOf(self.got) != "function" {
+            throw "fails() needs a function to run: expect(() => ...).fails()"
+        }
+        let run = self.got
+        let said = empty
+        try {
+            await run()
+        } catch e {
+            said = e
+        }
+        if said is empty {
+            throw "expected an error, but there was none"
+        }
+        if not said.includes(saying) {
+            throw `expected an error with {show(saying)} in it, got {show(said)}`
+        }
+    }
+}
+
+-- `==` asks whether two lists are one list. `includes` looks inside.
+fn alike(a, b) {
+    return [a].includes(b)
+}
+
+-- With quotes around text, so that "5" and 5 look different.
+fn show(value) {
+    if typeOf(value) == "str" { return json.stringify(value) }
+    return `{value}`
+}
+
+fn line(code, mark, word, name) {
+    if cli.hasColors() { return `  {paint(code, mark)} {name}` }
+    return `{word} {name}`
+}
+
+fn paint(code, text) {
+    if not cli.hasColors() { return text }
+    return `\x1b[{code}m{text}\x1b[0m`
+}
